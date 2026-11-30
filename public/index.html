@@ -9400,17 +9400,33 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function buildModulosActivosConCobro(p) {
     const misModulos = (state.modulosAsignados||[]).filter(m => m.prestadorId === p.id);
     if (!misModulos.length) return '';
+    // "Pendiente de cobro" es plata YA aprobada (remito generado) que
+    // todavía no se marcó como pagada -- lo "en curso" es un
+    // ACUMULADO ESTIMADO de un ciclo que todavía no se cerró, puede
+    // seguir cambiando. Mostrarlos juntos como si fueran lo mismo
+    // confundía (parecía que había plata lista para cobrar cuando en
+    // realidad el ciclo seguía abierto).
     const totalPendiente = misModulos.reduce((sum, m) => {
       const ciclos = ciclosByModuloAsignado(m.id).filter(c => c.estado === 'aprobado' && !c.pagado);
       return sum + ciclos.reduce((s2,c) => s2 + montoCiclo(c), 0);
     }, 0);
+    const totalEnCurso = misModulos.reduce((sum, m) => {
+      const ciclos = ciclosByModuloAsignado(m.id).filter(c => c.estado === 'en_progreso');
+      return sum + ciclos.reduce((s2,c) => s2 + montoCiclo(c), 0);
+    }, 0);
     const activos = misModulos.filter(m => m.estado === 'en_progreso');
     return '<div class="card" style="margin-bottom:18px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:16px">' +
         '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">📦 Módulos activos (todas las organizaciones)</div>' +
-        '<div style="text-align:right">' +
-          '<div style="font-size:11px;color:var(--muted)">💰 Total pendiente de cobro</div>' +
-          '<div style="font-size:20px;font-weight:800;color:#166534">$'+totalPendiente.toLocaleString('es-AR')+'</div>' +
+        '<div style="display:flex;gap:20px;flex-wrap:wrap">' +
+          '<div style="text-align:right">' +
+            '<div style="font-size:11px;color:var(--muted)">💰 Aprobado, pendiente de pago</div>' +
+            '<div style="font-size:20px;font-weight:800;color:#166534">$'+totalPendiente.toLocaleString('es-AR')+'</div>' +
+          '</div>' +
+          '<div style="text-align:right">' +
+            '<div style="font-size:11px;color:var(--muted)">📊 Acumulado en curso (sin cerrar)</div>' +
+            '<div style="font-size:20px;font-weight:800;color:var(--muted)">$'+totalEnCurso.toLocaleString('es-AR')+'</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       (activos.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
@@ -9426,7 +9442,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
             (ecoNombres.length ? '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">🌿 '+ecoNombres.join(', ')+'</div>' : '') +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
               (cicloActual ? '<span class="badge '+(cicloActual.estado==='aprobado'?'green':cicloActual.estado==='completado'?'blue':'gray')+'">'+CICLO_ESTADO_LABEL[cicloActual.estado]+'</span>' : '<span class="badge gray">Sin ciclo este mes</span>') +
-              (montoActual ? '<span style="font-size:12px;color:#166534;font-weight:700">$'+montoActual.toLocaleString('es-AR')+' este mes</span>' : '') +
+              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">$'+montoActual.toLocaleString('es-AR')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
             '</div>' +
             '<button class="btn secondary xs" onclick="event.stopPropagation();setCodigoExternoModulo(\''+m.id+'\')">🤝 '+(m.codigoExterno?'Dupla: '+m.codigoExterno:'Agregar número de dupla')+'</button>' +
           '</div>';
