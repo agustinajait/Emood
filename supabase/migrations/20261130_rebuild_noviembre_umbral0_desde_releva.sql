@@ -2,17 +2,17 @@ begin;
 
 -- Alta de Luz Alvarez (nueva, Turno 3, dupla H)
 insert into public.hh_prestadores (id, nombre, apellido, activo, created_at)
-values ('d7d2edcfb07e4ab48dab26108fe49430', 'Luz', 'Alvarez', true, now());
+values ('22cd3c998ffb4214bce5128c0590ae6d', 'Luz', 'Alvarez', true, now());
 insert into public.hh_postulaciones (id, organization_id, servicio_id, prestador_id, estado, numero_dupla, created_at, updated_at)
-values ('da6987ac4dff42d59087f46c85c8564a', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', 'd7d2edcfb07e4ab48dab26108fe49430', 'aceptada', 'H', now(), now());
+values ('add1b0f652c545278aa66cf1ae321c77', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', '22cd3c998ffb4214bce5128c0590ae6d', 'aceptada', 'H', now(), now());
 insert into public.hh_modulos_asignados (id, organization_id, servicio_id, postulacion_id, prestador_id, protocolo, estado, codigo_externo, created_at, updated_at)
-values ('648587ccc8b74ea78e7bfc1224f1144d', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', 'da6987ac4dff42d59087f46c85c8564a', 'd7d2edcfb07e4ab48dab26108fe49430', '[{"item":"Jornada de operador territorial Umbral 0","descripcion":"Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.","tipo":"jornada"}]', 'en_progreso', 'H', now(), now());
+values ('7e68b6a6d20e4831a258d1fd254d0378', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', 'add1b0f652c545278aa66cf1ae321c77', '22cd3c998ffb4214bce5128c0590ae6d', '[{"item":"Jornada de operador territorial Umbral 0","descripcion":"Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.","tipo":"jornada"}]', 'en_progreso', 'H', now(), now());
 
 -- Mayra Quito hace 2 turnos: se le agrega el modulo de Turno 3, dupla H
 insert into public.hh_postulaciones (id, organization_id, servicio_id, prestador_id, estado, numero_dupla, created_at, updated_at)
-values ('c5cce2e8d258433d85774a82ac5ed8c8', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', 'pk3fb551ybn8', 'aceptada', 'H', now(), now());
+values ('0b52e57751ce400784d4fc6e8f8206da', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', (select prestador_id from public.hh_modulos_asignados where id = 'pk3fb551ybn8'), 'aceptada', 'H', now(), now());
 insert into public.hh_modulos_asignados (id, organization_id, servicio_id, postulacion_id, prestador_id, protocolo, estado, codigo_externo, created_at, updated_at)
-values ('d12968447e7940c18f3d5ee1770166b1', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', 'c5cce2e8d258433d85774a82ac5ed8c8', (select prestador_id from public.hh_modulos_asignados where id = 'pk3fb551ybn8'), '[{"item":"Jornada de operador territorial Umbral 0","descripcion":"Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.","tipo":"jornada"}]', 'en_progreso', 'H', now(), now());
+values ('b6b6e874546f4927a634db8f50353b9d', 'a9995322-b033-4469-8f05-c7c057a539ce', '89beabca9cd14ac2a5982390874fba8c', '0b52e57751ce400784d4fc6e8f8206da', (select prestador_id from public.hh_modulos_asignados where id = 'pk3fb551ybn8'), '[{"item":"Jornada de operador territorial Umbral 0","descripcion":"Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.","tipo":"jornada"}]', 'en_progreso', 'H', now(), now());
 
 -- Limpieza total de noviembre en Umbral 0 (certificaciones e items quedaron
 -- contaminados por varias correcciones previas basadas en supuestos incorrectos)
@@ -39,25 +39,25 @@ declare
   v_ciclo_id text;
   v_i int;
 begin
-  if not exists (select 1 from public.hh_modulo_ciclos where modulo_asignado_id = '648587ccc8b74ea78e7bfc1224f1144d' and periodo = '2026-11') then
+  if not exists (select 1 from public.hh_modulo_ciclos where modulo_asignado_id = '7e68b6a6d20e4831a258d1fd254d0378' and periodo = '2026-11') then
     v_ciclo_id := replace(gen_random_uuid()::text,'-','');
     insert into public.hh_modulo_ciclos (id, organization_id, modulo_asignado_id, periodo, estado, created_at, updated_at)
-    values (v_ciclo_id, 'a9995322-b033-4469-8f05-c7c057a539ce', '648587ccc8b74ea78e7bfc1224f1144d', '2026-11', 'en_progreso', now(), now());
+    values (v_ciclo_id, 'a9995322-b033-4469-8f05-c7c057a539ce', '7e68b6a6d20e4831a258d1fd254d0378', '2026-11', 'en_progreso', now(), now());
     for v_i in 1..20 loop
       insert into public.hh_modulo_items (id, organization_id, modulo_asignado_id, ciclo_id, item, descripcion, tipo, estado, created_at, updated_at)
-      values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '648587ccc8b74ea78e7bfc1224f1144d', v_ciclo_id,
+      values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '7e68b6a6d20e4831a258d1fd254d0378', v_ciclo_id,
         'Jornada de operador territorial Umbral 0 — Jornada ' || v_i || ' de 20',
         'Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.',
         'jornada', 'pendiente', now(), now());
     end loop;
   end if;
-  if not exists (select 1 from public.hh_modulo_ciclos where modulo_asignado_id = 'd12968447e7940c18f3d5ee1770166b1' and periodo = '2026-11') then
+  if not exists (select 1 from public.hh_modulo_ciclos where modulo_asignado_id = 'b6b6e874546f4927a634db8f50353b9d' and periodo = '2026-11') then
     v_ciclo_id := replace(gen_random_uuid()::text,'-','');
     insert into public.hh_modulo_ciclos (id, organization_id, modulo_asignado_id, periodo, estado, created_at, updated_at)
-    values (v_ciclo_id, 'a9995322-b033-4469-8f05-c7c057a539ce', 'd12968447e7940c18f3d5ee1770166b1', '2026-11', 'en_progreso', now(), now());
+    values (v_ciclo_id, 'a9995322-b033-4469-8f05-c7c057a539ce', 'b6b6e874546f4927a634db8f50353b9d', '2026-11', 'en_progreso', now(), now());
     for v_i in 1..20 loop
       insert into public.hh_modulo_items (id, organization_id, modulo_asignado_id, ciclo_id, item, descripcion, tipo, estado, created_at, updated_at)
-      values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'd12968447e7940c18f3d5ee1770166b1', v_ciclo_id,
+      values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'b6b6e874546f4927a634db8f50353b9d', v_ciclo_id,
         'Jornada de operador territorial Umbral 0 — Jornada ' || v_i || ' de 20',
         'Relevamiento diario en polígono asignado, alta de casos en plataforma de GCBA (KOBO) y carga de informes sociales según protocolo en plataforma Umbral 0.',
         'jornada', 'pendiente', now(), now());
@@ -742,16 +742,6 @@ begin
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
     values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '60d0d8eb9b6f4ad1887fd3548332c148', v_ciclo_id, '2026-11-27', 1, 'Carga real desde planilla Releva', '2026-11-27'::timestamptz + interval '9 hours', '2026-11-27'::timestamptz + interval '13.0 hours', now());
   end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '648587ccc8b74ea78e7bfc1224f1144d' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
-    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '648587ccc8b74ea78e7bfc1224f1144d', v_ciclo_id, '2026-11-26', 1, 'Carga real desde planilla Releva', '2026-11-26'::timestamptz + interval '9 hours', '2026-11-26'::timestamptz + interval '13.0 hours', now());
-  end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '648587ccc8b74ea78e7bfc1224f1144d' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
-    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '648587ccc8b74ea78e7bfc1224f1144d', v_ciclo_id, '2026-11-27', 1, 'Carga real desde planilla Releva', '2026-11-27'::timestamptz + interval '9 hours', '2026-11-27'::timestamptz + interval '13.0 hours', now());
-  end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '7bda794c441246bab395b8cdd076e8db' and periodo = '2026-11';
   if v_ciclo_id is not null then
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
@@ -837,6 +827,16 @@ begin
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
     values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '7bda794c441246bab395b8cdd076e8db', v_ciclo_id, '2026-11-30', 1, 'Carga real desde planilla Releva', '2026-11-30'::timestamptz + interval '9 hours', '2026-11-30'::timestamptz + interval '13.0 hours', now());
   end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '7e68b6a6d20e4831a258d1fd254d0378' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
+    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '7e68b6a6d20e4831a258d1fd254d0378', v_ciclo_id, '2026-11-26', 1, 'Carga real desde planilla Releva', '2026-11-26'::timestamptz + interval '9 hours', '2026-11-26'::timestamptz + interval '13.0 hours', now());
+  end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '7e68b6a6d20e4831a258d1fd254d0378' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
+    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '7e68b6a6d20e4831a258d1fd254d0378', v_ciclo_id, '2026-11-27', 1, 'Carga real desde planilla Releva', '2026-11-27'::timestamptz + interval '9 hours', '2026-11-27'::timestamptz + interval '13.0 hours', now());
+  end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '8amhasrro8yd' and periodo = '2026-11';
   if v_ciclo_id is not null then
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
@@ -921,6 +921,16 @@ begin
   if v_ciclo_id is not null then
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
     values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', '8amhasrro8yd', v_ciclo_id, '2026-11-27', 1, 'Carga real desde planilla Releva', '2026-11-27'::timestamptz + interval '9 hours', '2026-11-27'::timestamptz + interval '13.0 hours', now());
+  end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'b6b6e874546f4927a634db8f50353b9d' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
+    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'b6b6e874546f4927a634db8f50353b9d', v_ciclo_id, '2026-11-18', 1, 'Carga real desde planilla Releva', '2026-11-18'::timestamptz + interval '9 hours', '2026-11-18'::timestamptz + interval '13.0 hours', now());
+  end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'b6b6e874546f4927a634db8f50353b9d' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
+    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'b6b6e874546f4927a634db8f50353b9d', v_ciclo_id, '2026-11-25', 1, 'Carga real desde planilla Releva', '2026-11-25'::timestamptz + interval '9 hours', '2026-11-25'::timestamptz + interval '16.0 hours', now());
   end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'bsyiu0olvfgg' and periodo = '2026-11';
   if v_ciclo_id is not null then
@@ -1171,16 +1181,6 @@ begin
   if v_ciclo_id is not null then
     insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
     values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'c20cb6da39b44fe7903851f1109c8446', v_ciclo_id, '2026-11-27', 1, 'Carga real desde planilla Releva', '2026-11-27'::timestamptz + interval '9 hours', '2026-11-27'::timestamptz + interval '13.0 hours', now());
-  end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'd12968447e7940c18f3d5ee1770166b1' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
-    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'd12968447e7940c18f3d5ee1770166b1', v_ciclo_id, '2026-11-18', 1, 'Carga real desde planilla Releva', '2026-11-18'::timestamptz + interval '9 hours', '2026-11-18'::timestamptz + interval '13.0 hours', now());
-  end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'd12968447e7940c18f3d5ee1770166b1' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    insert into public.hh_certificaciones (id, organization_id, modulo_asignado_id, ciclo_id, fecha, modulo_idx, nota, hora_in, hora_out, created_at)
-    values (replace(gen_random_uuid()::text,'-',''), 'a9995322-b033-4469-8f05-c7c057a539ce', 'd12968447e7940c18f3d5ee1770166b1', v_ciclo_id, '2026-11-25', 1, 'Carga real desde planilla Releva', '2026-11-25'::timestamptz + interval '9 hours', '2026-11-25'::timestamptz + interval '16.0 hours', now());
   end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'd1a3363c2d814026a8b0a59f03dd8f9c' and periodo = '2026-11';
   if v_ciclo_id is not null then
@@ -2281,17 +2281,6 @@ begin
       update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
     end if;
   end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '648587ccc8b74ea78e7bfc1224f1144d' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    for v_item_id in
-      select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 2
-    loop
-      update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
-    end loop;
-    if not exists (select 1 from public.hh_modulo_items where ciclo_id = v_ciclo_id and estado <> 'aprobado') then
-      update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
-    end if;
-  end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '7bda794c441246bab395b8cdd076e8db' and periodo = '2026-11';
   if v_ciclo_id is not null then
     for v_item_id in
@@ -2303,10 +2292,32 @@ begin
       update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
     end if;
   end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '7e68b6a6d20e4831a258d1fd254d0378' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    for v_item_id in
+      select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 2
+    loop
+      update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
+    end loop;
+    if not exists (select 1 from public.hh_modulo_items where ciclo_id = v_ciclo_id and estado <> 'aprobado') then
+      update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
+    end if;
+  end if;
   select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = '8amhasrro8yd' and periodo = '2026-11';
   if v_ciclo_id is not null then
     for v_item_id in
       select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 17
+    loop
+      update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
+    end loop;
+    if not exists (select 1 from public.hh_modulo_items where ciclo_id = v_ciclo_id and estado <> 'aprobado') then
+      update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
+    end if;
+  end if;
+  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'b6b6e874546f4927a634db8f50353b9d' and periodo = '2026-11';
+  if v_ciclo_id is not null then
+    for v_item_id in
+      select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 2
     loop
       update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
     end loop;
@@ -2340,17 +2351,6 @@ begin
   if v_ciclo_id is not null then
     for v_item_id in
       select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 17
-    loop
-      update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
-    end loop;
-    if not exists (select 1 from public.hh_modulo_items where ciclo_id = v_ciclo_id and estado <> 'aprobado') then
-      update public.hh_modulo_ciclos set estado = 'completado', updated_at = now() where id = v_ciclo_id;
-    end if;
-  end if;
-  select id into v_ciclo_id from public.hh_modulo_ciclos where modulo_asignado_id = 'd12968447e7940c18f3d5ee1770166b1' and periodo = '2026-11';
-  if v_ciclo_id is not null then
-    for v_item_id in
-      select id from public.hh_modulo_items where ciclo_id = v_ciclo_id and tipo = 'jornada' order by created_at asc limit 2
     loop
       update public.hh_modulo_items set estado = 'aprobado', updated_at = now() where id = v_item_id;
     end loop;
