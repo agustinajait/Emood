@@ -2640,6 +2640,10 @@
       <div id="liquidacionTabSeguimiento">
         <div class="actions" style="margin-bottom:14px">
           <select id="liquidacionMesFilter" style="border-radius:9px;padding:8px 12px;border:1px solid var(--line);font-size:13px"></select>
+          <select id="liquidacionEcosistemaFilter" onchange="renderLiquidacion()" style="border-radius:9px;padding:8px 12px;border:1px solid var(--line);font-size:13px">
+            <option value="all">Todos los ecosistemas</option>
+          </select>
+          <input type="text" id="liquidacionPrestadorSearch" placeholder="Buscar por nombre o apellido…" oninput="renderLiquidacion()" style="border-radius:9px;padding:8px 12px;border:1px solid var(--line);font-size:13px">
           <button class="btn secondary" id="exportLiquidacionBtn">⬇ Exportar CSV</button>
         </div>
         <div id="liquidacionContent"></div>
@@ -8133,15 +8137,49 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     };
   }
 
+  // Botón/estado de remito de un ciclo del sistema nuevo, para
+  // mostrar directamente en Liquidación sin tener que ir a Módulos
+  // asignados: vista previa si sigue en progreso, generar remito si
+  // ya está completo, o el número de remito si ya se aprobó.
+  function accionesRemitoCiclo(ciclo, s) {
+    const titulo = s?.titulo || 'Módulo';
+    if (ciclo.estado === 'en_progreso') {
+      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Vista previa</button></div>';
+    }
+    if (ciclo.estado === 'completado') {
+      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn primary xs" onclick="generarRemitoModuloAsignado(\''+ciclo.id+'\')">📄 Generar remito</button></div>';
+    }
+    // aprobado
+    return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Ver remito #'+(ciclo.remitoNumero||'')+'</button> '+(ciclo.pagado?'<span class="badge green">✓ Pagado</span>':'<span class="badge gray">⏳ Pendiente de pago</span>')+'</div>';
+  }
+
   /* ─── RENDER LIQUIDACIÓN ─────────────────────────────── */
   function renderLiquidacion() {
     const mes = document.getElementById('liquidacionMesFilter')?.value;
     const el = document.getElementById('liquidacionContent');
     if (!el || !mes) return;
 
-    const activos = state.prestadores.filter(p => p.activo !== false);
+    const ecoFilter = document.getElementById('liquidacionEcosistemaFilter');
+    if (ecoFilter && ecoFilter.options.length <= 1) {
+      ecoFilter.innerHTML = '<option value="all">Todos los ecosistemas</option>' +
+        (state.ecosistemas||[]).map(e => '<option value="'+e.id+'">'+e.nombre+'</option>').join('');
+    }
+    const ecoVal = ecoFilter?.value || 'all';
+    const q = (document.getElementById('liquidacionPrestadorSearch')?.value||'').toLowerCase().trim();
+
+    const activos = state.prestadores.filter(p => {
+      if (p.activo === false) return false;
+      if (ecoVal !== 'all' && !ecosistemaIdsEfectivos(p).includes(ecoVal)) return false;
+      if (q && !nombreCompleto(p).toLowerCase().includes(q)) return false;
+      return true;
+    });
     const datosDelPrestador = prest => datosLiquidacionPrestador(prest, mes);
     const totalMes = activos.reduce((sum, prest) => sum + datosDelPrestador(prest).pago, 0);
+
+    if (!activos.length) {
+      el.innerHTML = '<div class="empty">Ningún prestador coincide con el filtro.</div>';
+      return;
+    }
 
     el.innerHTML = `
       <div class="stats" style="margin-bottom:18px">
@@ -8151,7 +8189,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       </div>
       <div class="card">
         <div class="table-wrap"><table>
-          <thead><tr><th>Prestador</th><th>Rol</th><th>Protocolo</th><th>Ítems cumplidos</th><th>% Cumplimiento</th><th>Total</th><th>Obs.</th><th></th></tr></thead>
+          <thead><tr><th>Prestador</th><th>Rol</th><th>Protocolo</th><th>Ítems cumplidos</th><th>% Cumplimiento</th><th>Total</th><th>Obs.</th><th>Remito / orden de pago</th></tr></thead>
           <tbody>
             ${activos.map(prest => {
               const d = datosDelPrestador(prest);
@@ -8170,7 +8208,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
                 </td>
                 <td><strong style="color:var(--primary);font-size:15px">$${d.pago.toLocaleString()}</strong></td>
                 <td style="font-size:12px;max-width:150px;color:var(--muted)">${d.seg.observacion||'-'}</td>
-              <td>${d.protocolo ? '<button class="btn secondary xs" onclick="generarRemito(\''+prest.id+'\',\''+mes+'\')">📄 Remito</button>' : (d.ciclosNuevos.length ? '<span style="font-size:11px;color:var(--muted)">Remito en Módulos asignados</span>' : '')}</td>
+              <td>${d.protocolo ? '<button class="btn secondary xs" onclick="generarRemito(\''+prest.id+'\',\''+mes+'\')">📄 Remito</button>' : ''}${d.ciclosNuevos.map(({s,ciclo}) => accionesRemitoCiclo(ciclo,s)).join('')}</td>
               </tr>`;
             }).join('')}
             <tr style="background:#f0fdf4">
@@ -9400,17 +9438,33 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function buildModulosActivosConCobro(p) {
     const misModulos = (state.modulosAsignados||[]).filter(m => m.prestadorId === p.id);
     if (!misModulos.length) return '';
+    // "Pendiente de cobro" es plata YA aprobada (remito generado) que
+    // todavía no se marcó como pagada -- lo "en curso" es un
+    // ACUMULADO ESTIMADO de un ciclo que todavía no se cerró, puede
+    // seguir cambiando. Mostrarlos juntos como si fueran lo mismo
+    // confundía (parecía que había plata lista para cobrar cuando en
+    // realidad el ciclo seguía abierto).
     const totalPendiente = misModulos.reduce((sum, m) => {
       const ciclos = ciclosByModuloAsignado(m.id).filter(c => c.estado === 'aprobado' && !c.pagado);
       return sum + ciclos.reduce((s2,c) => s2 + montoCiclo(c), 0);
     }, 0);
+    const totalEnCurso = misModulos.reduce((sum, m) => {
+      const ciclos = ciclosByModuloAsignado(m.id).filter(c => c.estado === 'en_progreso');
+      return sum + ciclos.reduce((s2,c) => s2 + montoCiclo(c), 0);
+    }, 0);
     const activos = misModulos.filter(m => m.estado === 'en_progreso');
     return '<div class="card" style="margin-bottom:18px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:16px">' +
         '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">📦 Módulos activos (todas las organizaciones)</div>' +
-        '<div style="text-align:right">' +
-          '<div style="font-size:11px;color:var(--muted)">💰 Total pendiente de cobro</div>' +
-          '<div style="font-size:20px;font-weight:800;color:#166534">$'+totalPendiente.toLocaleString('es-AR')+'</div>' +
+        '<div style="display:flex;gap:20px;flex-wrap:wrap">' +
+          '<div style="text-align:right">' +
+            '<div style="font-size:11px;color:var(--muted)">💰 Aprobado, pendiente de pago</div>' +
+            '<div style="font-size:20px;font-weight:800;color:#166534">$'+totalPendiente.toLocaleString('es-AR')+'</div>' +
+          '</div>' +
+          '<div style="text-align:right">' +
+            '<div style="font-size:11px;color:var(--muted)">📊 Acumulado en curso (sin cerrar)</div>' +
+            '<div style="font-size:20px;font-weight:800;color:var(--muted)">$'+totalEnCurso.toLocaleString('es-AR')+'</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       (activos.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
@@ -9426,7 +9480,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
             (ecoNombres.length ? '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">🌿 '+ecoNombres.join(', ')+'</div>' : '') +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
               (cicloActual ? '<span class="badge '+(cicloActual.estado==='aprobado'?'green':cicloActual.estado==='completado'?'blue':'gray')+'">'+CICLO_ESTADO_LABEL[cicloActual.estado]+'</span>' : '<span class="badge gray">Sin ciclo este mes</span>') +
-              (montoActual ? '<span style="font-size:12px;color:#166534;font-weight:700">$'+montoActual.toLocaleString('es-AR')+' este mes</span>' : '') +
+              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">$'+montoActual.toLocaleString('es-AR')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
             '</div>' +
             '<button class="btn secondary xs" onclick="event.stopPropagation();setCodigoExternoModulo(\''+m.id+'\')">🤝 '+(m.codigoExterno?'Dupla: '+m.codigoExterno:'Agregar número de dupla')+'</button>' +
           '</div>';
@@ -13001,6 +13055,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     ciclo.remitoFecha = nowISO();
     await saveOne(DB.moduloCiclos, moduloCicloToRow(ciclo));
     renderModulosAsignados();
+    renderLiquidacion();
   }
 
   // Para roles medidos por presente diario (ej: Umbral 0) donde el
