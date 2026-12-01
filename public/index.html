@@ -11796,8 +11796,19 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function ciclosByModuloAsignado(moduloAsignadoId) {
     return (state.moduloCiclos||[]).filter(c => c.moduloAsignadoId === moduloAsignadoId).sort((a,b)=>a.periodo.localeCompare(b.periodo));
   }
+  // Ordena por el número de jornada embebido en el texto del ítem (ej.
+  // "Jornada 13 de 20" -> 13) -- antes no ordenaba nada y quedaban en el
+  // orden en que se guardaron en la base, salteados (13, 16, 14, 1, 3...)
+  // en vez de 1, 2, 3... -- pedido real (1/12/2026, Agustina: "los items
+  // deben estar acomodados por orden de fecha o jornada").
   function itemsByCiclo(cicloId) {
-    return (state.moduloItems||[]).filter(it => it.cicloId === cicloId);
+    return (state.moduloItems||[]).filter(it => it.cicloId === cicloId).sort((a, b) => {
+      const na = parseInt((a.item||'').match(/\d+/)?.[0], 10);
+      const nb = parseInt((b.item||'').match(/\d+/)?.[0], 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+      if (isNaN(na) !== isNaN(nb)) return isNaN(na) ? 1 : -1;
+      return (a.item||'').localeCompare(b.item||'');
+    });
   }
   function periodoActual() { return new Date().toISOString().slice(0,7); }
   function fechaHoy() { return new Date().toISOString().slice(0,10); }
