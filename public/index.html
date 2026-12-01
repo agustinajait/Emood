@@ -6697,6 +6697,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     else if (action==='admin-cargar-evidencia') openAdminEvidenciaModal(id);
     else if (action==='set-codigo-externo') await setCodigoExternoModulo(id);
     else if (action==='marcar-pagado') await marcarCicloPagado(id);
+    else if (action==='marcar-pagado-grupo') await marcarCiclosPagados(id.split(','));
     else if (action==='generar-remito-dupla') await generarRemitoCombinadoDupla(id);
     else if (action==='edit-dupla') { const d=duplaById(id); if(d) openDuplaModal(d); }
     else if (action==='vincular-modulos-dupla') await vincularModulosDupla(id);
@@ -8321,6 +8322,30 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     }).filter(f => f.modulo && f.prestador);
   }
 
+  // Agrupa filas (de filasOrdenPago o filasEnCurso) por prestador, así un
+  // prestador con más de un módulo (ej. Rocío Puebla Zabala con Turno 1 Y
+  // Turno 2 de Umbral 0) aparece una sola vez con sus módulos juntos, en
+  // vez de salteados en la lista según el orden de carga -- pedido real
+  // (30/11/2026, Agustina: "es complicado mandarle una vez y despues ver
+  // mas abajo en la lista otro remito"). Devuelve las filas ordenadas con
+  // esPrimera/rowspan para poder fusionar la celda de Prestador con
+  // rowspan en la tabla.
+  function conGrupoPrestador(filas) {
+    const ordenadas = [...filas].sort((a, b) => {
+      const na = nombreCompleto(a.prestador), nb = nombreCompleto(b.prestador);
+      if (na !== nb) return na.localeCompare(nb);
+      return (a.servicio?.titulo || '').localeCompare(b.servicio?.titulo || '');
+    });
+    return ordenadas.map((f, i) => {
+      const esPrimera = i === 0 || ordenadas[i - 1].prestador.id !== f.prestador.id;
+      let rowspan = 1;
+      if (esPrimera) {
+        for (let j = i + 1; j < ordenadas.length && ordenadas[j].prestador.id === f.prestador.id; j++) rowspan++;
+      }
+      return { ...f, esPrimera, rowspan };
+    });
+  }
+
   function updateOrdenesPagoBadge() {
     const n = ciclosPendientesDePago().length;
     const tabCount = document.getElementById('ordenesPagoTabCount');
@@ -8356,6 +8381,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       return;
     }
     const total = filtradas.reduce((s,f) => s + f.monto, 0);
+    const agrupadas = conGrupoPrestador(filtradas);
     el.innerHTML = `
       <div class="stats" style="margin-bottom:18px">
         <div class="stat-card"><div class="stat-label">Pagos pendientes</div><div class="stat-value">${filtradas.length}</div></div>
@@ -8365,11 +8391,11 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         <div class="table-wrap"><table>
           <thead><tr><th>Prestador</th><th>Módulo</th><th>Período</th><th>CBU / Alias</th><th>Factura</th><th>Monto</th><th></th></tr></thead>
           <tbody>
-            ${filtradas.map(f => `<tr>
-              <td><strong>${nombreCompleto(f.prestador)}</strong></td>
+            ${agrupadas.map((f, i) => `<tr${f.esPrimera && f.rowspan>1 ? ' style="border-top:2px solid var(--line)"' : ''}>
+              ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="vertical-align:top"><strong>${nombreCompleto(f.prestador)}</strong>${f.rowspan>1 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">'+f.rowspan+' módulos</div><button class="btn secondary xs" style="margin-top:6px" data-action="marcar-pagado-grupo" data-id="'+agrupadas.slice(i, i+f.rowspan).map(x=>x.ciclo.id).join(',')+'">✓ Marcar todo pagado</button>' : ''}</td>` : ''}
               <td>${f.servicio?.titulo||'—'}</td>
               <td style="text-transform:capitalize">${periodoLabel(f.ciclo.periodo)}</td>
-              <td style="font-size:12.5px">${f.prestador.cbu ? f.prestador.cbu : (f.prestador.aliasCbu ? '' : '<span style="color:var(--danger)">⚠️ Sin CBU/alias cargado</span>')}${f.prestador.aliasCbu ? (f.prestador.cbu?' · ':'')+f.prestador.aliasCbu : ''}${f.prestador.cbuComprobanteUrl ? ' · <a href="'+f.prestador.cbuComprobanteUrl+'" target="_blank">📎 constancia</a>' : ''}</td>
+              ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="font-size:12.5px;vertical-align:top">${f.prestador.cbu ? f.prestador.cbu : (f.prestador.aliasCbu ? '' : '<span style="color:var(--danger)">⚠️ Sin CBU/alias cargado</span>')}${f.prestador.aliasCbu ? (f.prestador.cbu?' · ':'')+f.prestador.aliasCbu : ''}${f.prestador.cbuComprobanteUrl ? ' · <a href="'+f.prestador.cbuComprobanteUrl+'" target="_blank">📎 constancia</a>' : ''}</td>` : ''}
               <td style="font-size:12.5px">${f.ciclo.facturaUrl ? '<a href="javascript:void(0)" onclick="verDocumento(\''+f.ciclo.facturaUrl+'\',\'Factura\')">🧾 Ver</a>' : '<span style="color:var(--danger)">⚠️ Sin factura</span>'}</td>
               <td><strong>$${f.monto.toLocaleString()}</strong></td>
               <td><button class="btn secondary xs" data-action="marcar-pagado" data-id="${f.ciclo.id}">✓ Marcar pagado</button></td>
@@ -8421,8 +8447,8 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         <div class="table-wrap"><table>
           <thead><tr><th>Prestador</th><th>Módulo</th><th>Período</th><th>Certificado</th><th>Acumulado hasta ahora</th></tr></thead>
           <tbody>
-            ${filas.map(f => `<tr>
-              <td><strong>${nombreCompleto(f.prestador)}</strong></td>
+            ${conGrupoPrestador(filas).map(f => `<tr${f.esPrimera && f.rowspan>1 ? ' style="border-top:2px solid var(--line)"' : ''}>
+              ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="vertical-align:top"><strong>${nombreCompleto(f.prestador)}</strong>${f.rowspan>1 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">'+f.rowspan+' módulos</div>' : ''}</td>` : ''}
               <td>${f.servicio?.titulo||'—'}</td>
               <td style="text-transform:capitalize">${periodoLabel(f.ciclo.periodo)}</td>
               <td>${f.aprobados}/${f.total}</td>
@@ -8461,6 +8487,21 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     c.pagado = true;
     c.fechaPago = nowISO();
     await saveOne(DB.moduloCiclos, moduloCicloToRow(c));
+    renderOrdenesPago();
+  }
+
+  // Marca pagados de una sola vez todos los módulos de un mismo prestador
+  // (ej. Rocío Puebla Zabala con Turno 1 y Turno 2 de Umbral 0) -- la
+  // transferencia bancaria real ya se hace junta, así que no tiene
+  // sentido obligar a tildar módulo por módulo.
+  async function marcarCiclosPagados(cicloIds) {
+    const ciclos = cicloIds.map(id => (state.moduloCiclos||[]).find(x => x.id === id)).filter(Boolean);
+    if (!ciclos.length) return;
+    const total = ciclos.reduce((s,c) => s + montoCiclo(c), 0);
+    if (!confirm(`¿Confirmás que ya le transferiste estos ${ciclos.length} pagos (total $${Math.round(total).toLocaleString()})? Esto los saca de la orden de pago pendiente.`)) return;
+    const ahora = nowISO();
+    for (const c of ciclos) { c.pagado = true; c.fechaPago = ahora; }
+    await Promise.all(ciclos.map(c => saveOne(DB.moduloCiclos, moduloCicloToRow(c))));
     renderOrdenesPago();
   }
 
