@@ -9608,8 +9608,20 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     }
     el.innerHTML = ecos.map(eco => {
       const modulos = (state.modulos||[]).filter(m => (m.ecosistemaIds||[]).includes(eco.id));
+      // Módulos del sistema nuevo (por postulación) que caen en este
+      // ecosistema a través del servicio -- antes esta pantalla solo
+      // miraba state.modulos (el sistema viejo), así que un ecosistema
+      // armado enteramente en el sistema nuevo (ej. Censo Flash) se veía
+      // con "0 módulos" y "$0" aunque estuviera activo y facturando de
+      // verdad (bug real, 1/12/2026: Agustina, "por que el costo por
+      // modulo esta en 0 en censo flash?").
+      const modulosAsigDelEco = (state.modulosAsignados||[]).filter(m => (servicioById(m.servicioId)?.ecosistemaIds||[]).includes(eco.id));
       const prestadoresDelEco = (state.prestadores||[]).filter(p => ecosistemaIdsEfectivos(p).includes(eco.id));
-      const presupuestoUsado = modulos.reduce((s, m) => s + (m.monto||0) * (m.cantidad||1), 0);
+      const presupuestoUsado = modulos.reduce((s, m) => s + (m.monto||0) * (m.cantidad||1), 0) +
+        modulosAsigDelEco.reduce((s, m) => {
+          const ciclo = (state.moduloCiclos||[]).find(c => c.moduloAsignadoId === m.id && c.periodo === periodoActual());
+          return s + (ciclo ? montoCiclo(ciclo) : 0);
+        }, 0);
       const estadoColor = {activo:'#dcfce7;color:#166534', pausado:'#fef9c3;color:#92400e', cerrado:'#fee2e2;color:#991b1b'}[eco.estado] || '#f3f4f6;color:#374151';
       return '<div class="card" style="margin-bottom:18px">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)">' +
@@ -9634,7 +9646,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         // Stats row
         '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">' +
           '<div style="background:var(--card-soft);border-radius:10px;padding:12px 18px;text-align:center;flex:1;min-width:100px">' +
-            '<div style="font-size:22px;font-weight:800;color:var(--primary)">' + modulos.length + '</div>' +
+            '<div style="font-size:22px;font-weight:800;color:var(--primary)">' + (modulos.length + modulosAsigDelEco.length) + '</div>' +
             '<div style="font-size:11px;color:var(--muted);margin-top:2px">Módulos</div>' +
           '</div>' +
           '<div style="background:var(--card-soft);border-radius:10px;padding:12px 18px;text-align:center;flex:1;min-width:100px">' +
@@ -9643,7 +9655,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
           '</div>' +
           '<div style="background:var(--card-soft);border-radius:10px;padding:12px 18px;text-align:center;flex:1;min-width:100px">' +
             '<div style="font-size:22px;font-weight:800;color:#166534">$' + presupuestoUsado.toLocaleString('es-AR') + '</div>' +
-            '<div style="font-size:11px;color:var(--muted);margin-top:2px">Costo módulos</div>' +
+            '<div style="font-size:11px;color:var(--muted);margin-top:2px" title="Módulos viejos: monto fijo. Módulos nuevos: acumulado del mes en curso.">Costo módulos (este mes)</div>' +
           '</div>' +
           (eco.presupuesto ? '<div style="background:var(--card-soft);border-radius:10px;padding:12px 18px;text-align:center;flex:1;min-width:100px">' +
             '<div style="font-size:22px;font-weight:800;color:' + (presupuestoUsado > eco.presupuesto ? '#dc2626' : '#16a34a') + '">' +
@@ -9653,7 +9665,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
           '</div>' : '') +
         '</div>' +
         // Modules list
-        (modulos.length ? '<div style="border-top:1px solid var(--line);padding-top:12px">' +
+        ((modulos.length + modulosAsigDelEco.length) ? '<div style="border-top:1px solid var(--line);padding-top:12px">' +
           '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">Módulos del ecosistema</div>' +
           modulos.map(m => {
             const prest = (state.prestadores||[]).find(p => p.id === m.prestadorId);
@@ -9663,6 +9675,19 @@ ${renderBeforeAfterOwner(c, state.checkins)}
                 (prest ? '<span style="font-size:11px;color:var(--muted);margin-left:8px">· ' + prest.nombre + '</span>' : '<span style="font-size:11px;color:#f59e0b;margin-left:8px">· sin prestador</span>') +
               '</div>' +
               (m.monto ? '<span style="font-size:12px;font-weight:700;color:#166534">$' + Number(m.monto).toLocaleString('es-AR') + '</span>' : '') +
+            '</div>';
+          }).join('') +
+          modulosAsigDelEco.map(m => {
+            const prest = (state.prestadores||[]).find(p => p.id === m.prestadorId);
+            const s = servicioById(m.servicioId);
+            const ciclo = (state.moduloCiclos||[]).find(c => c.moduloAsignadoId === m.id && c.periodo === periodoActual());
+            const monto = ciclo ? montoCiclo(ciclo) : 0;
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--card-soft);border-radius:8px;margin-bottom:6px">' +
+              '<div>' +
+                '<span style="font-size:13px;font-weight:600">' + (s?.titulo||'—') + '</span>' +
+                (prest ? '<span style="font-size:11px;color:var(--muted);margin-left:8px">· ' + nombreCompleto(prest) + '</span>' : '<span style="font-size:11px;color:#f59e0b;margin-left:8px">· sin prestador</span>') +
+              '</div>' +
+              (monto ? '<span style="font-size:12px;font-weight:700;color:#166534">$' + Number(monto).toLocaleString('es-AR') + '</span>' : '<span style="font-size:11px;color:var(--muted)">sin certificar este mes</span>') +
             '</div>';
           }).join('') +
         '</div>' : '<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px">Sin módulos asignados aún</div>') +
