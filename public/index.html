@@ -8145,7 +8145,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function accionesRemitoCiclo(ciclo, s) {
     const titulo = s?.titulo || 'Módulo';
     if (ciclo.estado === 'en_progreso') {
-      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Vista previa</button> <button class="btn primary xs" onclick="cerrarCicloYGenerarRemito(\''+ciclo.id+'\')">🔒 Cerrar y generar remito</button></div>';
+      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Vista previa</button></div>';
     }
     if (ciclo.estado === 'completado') {
       return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn primary xs" onclick="generarRemitoModuloAsignado(\''+ciclo.id+'\')">📄 Generar remito</button></div>';
@@ -13155,7 +13155,10 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     ).join('');
 
     document.getElementById('remitoContent').innerHTML =
-      (opts.preview ? '<div style="background:#fffbeb;color:#92400e;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;margin-bottom:14px;text-align:center">📝 VISTA PREVIA — el mes todavía no se cerró, esto puede seguir cambiando</div>' : '') +
+      (opts.preview ? '<div style="background:#fffbeb;color:#92400e;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;margin-bottom:14px;text-align:center">' +
+        '📝 VISTA PREVIA — el mes todavía no se cerró, esto puede seguir cambiando' +
+        (ciclo.estado === 'en_progreso' ? '<div style="margin-top:8px"><button class="btn primary xs" onclick="cerrarCicloYGenerarRemito(\''+ciclo.id+'\')">🔒 Cerrar el mes y generar este remito ya</button></div>' : '') +
+      '</div>' : '') +
       '<div class="remito-header">' +
         '<div><div class="remito-org"><img src="3.png" style="width:30px;height:30px;object-fit:cover;border-radius:8px"></div><div class="remito-org-sub">Remito de módulo — '+periodoLabel(ciclo.periodo)+'</div></div>' +
         '<div class="remito-num"><div class="remito-num-label">Remito</div><div class="remito-num-val">#'+remitoNum+'</div></div>' +
