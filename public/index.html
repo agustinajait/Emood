@@ -8173,7 +8173,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       if (ecoVal !== 'all' && !ecosistemaIdsEfectivos(p).includes(ecoVal)) return false;
       if (q && !nombreCompleto(p).toLowerCase().includes(q)) return false;
       return true;
-    });
+    }).sort((a, b) => (a.apellido||a.nombre||'').localeCompare(b.apellido||b.nombre||'', 'es') || (a.nombre||'').localeCompare(b.nombre||'', 'es'));
     const datosDelPrestador = prest => datosLiquidacionPrestador(prest, mes);
     const totalMes = activos.reduce((sum, prest) => sum + datosDelPrestador(prest).pago, 0);
 
@@ -8197,7 +8197,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
               const pct = d.totalItems ? Math.round(d.cumplidos/d.totalItems*100) : 0;
               const protocoloLabel = d.protocolo?.nombre || (d.ciclosNuevos.length ? d.ciclosNuevos.map(x=>x.s?.titulo).filter(Boolean).join(', ') : '-');
               return `<tr>
-                <td><strong>${prest.nombre}</strong></td>
+                <td><strong>${nombreCompleto(prest)}</strong></td>
                 <td>${prest.rol||'-'}</td>
                 <td>${protocoloLabel}</td>
                 <td>${d.cumplidos} / ${d.totalItems}</td>
