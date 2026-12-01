@@ -8309,6 +8309,56 @@ ${renderBeforeAfterOwner(c, state.checkins)}
      propio home banking / Mercado Pago. Una vez que la transferencia
      se hizo de verdad afuera, el admin la marca acá como pagada para
      que no vuelva a aparecer en la próxima orden. ── */
+  // Mismos datos que buildInstructivoFacturacion (fecha, período, CUIT,
+  // razón social, etc.) pero en texto plano, para meter dentro de un
+  // mensaje de WhatsApp en vez de en un modal HTML.
+  function textoInstructivoFacturacion(s, periodo) {
+    const [y, mo] = periodo.split('-').map(Number);
+    const ultimoDia = new Date(y, mo, 0).getDate();
+    const pad = n => String(n).padStart(2, '0');
+    const fecha = pad(ultimoDia) + '/' + pad(mo) + '/' + y;
+    const desde = '01/' + pad(mo) + '/' + y;
+    const tieneDatos = s.facturaCuit || s.facturaRazonSocial || s.facturaDomicilio || s.facturaCondicionIva || s.facturaDescripcion;
+    if (!tieneDatos) return null;
+    const lineas = [
+      'Período: ' + desde + ' al ' + fecha,
+      'Fecha de emisión: ' + fecha,
+      'Fecha de vencimiento para el pago: ' + fecha,
+    ];
+    if (s.facturaCuit) lineas.push('CUIT: ' + s.facturaCuit);
+    if (s.facturaRazonSocial) lineas.push('Nombre: ' + s.facturaRazonSocial);
+    if (s.facturaCondicionIva) lineas.push('Condición del IVA: ' + s.facturaCondicionIva);
+    if (s.facturaDomicilio) lineas.push('Domicilio: ' + s.facturaDomicilio);
+    if (s.facturaCondicionVenta) lineas.push('Condición de venta: ' + s.facturaCondicionVenta);
+    if (s.facturaDescripcion) lineas.push('Descripción: ' + s.facturaDescripcion);
+    return lineas.join('\n') + (s.facturaNotas ? '\n\n' + s.facturaNotas : '');
+  }
+
+  // Link de WhatsApp (wa.me, mismo patrón que whatsappReclamoLink: solo
+  // arma el texto, el admin lo revisa y lo manda) con el monto a cobrar
+  // de cada módulo pendiente de pago de este prestador, más los datos de
+  // facturación que necesita para hacer la factura en ARCA -- pedido
+  // real (1/12/2026, Agustina: "quiero... poder mandarle la orden de
+  // pago para que haga la fc... por whatsapp"). Si sus módulos son de
+  // servicios distintos (ej. Censo Flash y Umbral 0), cada uno puede
+  // tener su propia razón social/CUIT, así que se listan por separado.
+  function whatsappOrdenPagoLink(prestador, filas) {
+    const tel = (prestador?.telefono || prestador?.contacto || '').replace(/[^0-9+]/g, '');
+    if (!tel) return null;
+    const total = filas.reduce((s, f) => s + f.monto, 0);
+    const partes = filas.map(f => {
+      const instructivo = f.servicio ? textoInstructivoFacturacion(f.servicio, f.ciclo.periodo) : null;
+      return '— ' + (f.servicio?.titulo || 'Módulo') + ' (' + periodoLabel(f.ciclo.periodo) + '): $' + Math.round(f.monto).toLocaleString('es-AR') +
+        (instructivo ? '\n' + instructivo : '\n(Sin datos de facturación cargados para este módulo -- pedíselos a la organización.)');
+    });
+    const org = currentOrgFull?.name ? ' de ' + currentOrgFull.name : '';
+    const mensaje = 'Hola ' + (prestador?.nombre || '') + '!' + org + ' — te paso tu orden de pago' + (filas.length > 1 ? 's' : '') + ':\n\n' +
+      partes.join('\n\n') +
+      (filas.length > 1 ? '\n\nTotal: $' + Math.round(total).toLocaleString('es-AR') : '') +
+      '\n\nPor favor hacé la factura con esos datos en ARCA y subila en tu panel de E-Mood (Mis pagos → Subir factura). ¡Gracias!';
+    return 'https://wa.me/' + tel.replace(/^\+/, '') + '?text=' + encodeURIComponent(mensaje);
+  }
+
   function ciclosPendientesDePago() {
     return (state.moduloCiclos||[]).filter(c => c.estado === 'aprobado' && !c.pagado);
   }
@@ -8392,7 +8442,18 @@ ${renderBeforeAfterOwner(c, state.checkins)}
           <thead><tr><th>Prestador</th><th>Módulo</th><th>Período</th><th>CBU / Alias</th><th>Factura</th><th>Monto</th><th></th></tr></thead>
           <tbody>
             ${agrupadas.map((f, i) => `<tr${f.esPrimera && f.rowspan>1 ? ' style="border-top:2px solid var(--line)"' : ''}>
-              ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="vertical-align:top"><strong>${nombreCompleto(f.prestador)}</strong>${f.rowspan>1 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">'+f.rowspan+' módulos</div><button class="btn secondary xs" style="margin-top:6px" data-action="marcar-pagado-grupo" data-id="'+agrupadas.slice(i, i+f.rowspan).map(x=>x.ciclo.id).join(',')+'">✓ Marcar todo pagado</button>' : ''}</td>` : ''}
+              ${f.esPrimera ? (() => {
+                const grupo = agrupadas.slice(i, i + f.rowspan);
+                const waLink = whatsappOrdenPagoLink(f.prestador, grupo);
+                return `<td rowspan="${f.rowspan}" style="vertical-align:top">
+                  <strong>${nombreCompleto(f.prestador)}</strong>
+                  ${f.rowspan>1 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">'+f.rowspan+' módulos</div>' : ''}
+                  <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;align-items:flex-start">
+                    ${f.rowspan>1 ? '<button class="btn secondary xs" data-action="marcar-pagado-grupo" data-id="'+grupo.map(x=>x.ciclo.id).join(',')+'">✓ Marcar todo pagado</button>' : ''}
+                    ${waLink ? '<a href="'+waLink+'" target="_blank" class="btn secondary xs" style="background:#dcfce7;color:#166534;text-decoration:none">📤 Orden de pago por WhatsApp</a>' : '<span style="font-size:11px;color:var(--danger)">⚠️ Sin teléfono cargado</span>'}
+                  </div>
+                </td>`;
+              })() : ''}
               <td>${f.servicio?.titulo||'—'}</td>
               <td style="text-transform:capitalize">${periodoLabel(f.ciclo.periodo)}</td>
               ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="font-size:12.5px;vertical-align:top">${f.prestador.cbu ? f.prestador.cbu : (f.prestador.aliasCbu ? '' : '<span style="color:var(--danger)">⚠️ Sin CBU/alias cargado</span>')}${f.prestador.aliasCbu ? (f.prestador.cbu?' · ':'')+f.prestador.aliasCbu : ''}${f.prestador.cbuComprobanteUrl ? ' · <a href="'+f.prestador.cbuComprobanteUrl+'" target="_blank">📎 constancia</a>' : ''}</td>` : ''}
