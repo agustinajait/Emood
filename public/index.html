@@ -8145,7 +8145,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function accionesRemitoCiclo(ciclo, s) {
     const titulo = s?.titulo || 'Módulo';
     if (ciclo.estado === 'en_progreso') {
-      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Vista previa</button></div>';
+      return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn secondary xs" onclick="previsualizarRemitoAsignado(\''+ciclo.id+'\')">👁️ Vista previa</button> <button class="btn primary xs" onclick="cerrarCicloYGenerarRemito(\''+ciclo.id+'\')">🔒 Cerrar y generar remito</button></div>';
     }
     if (ciclo.estado === 'completado') {
       return '<div style="font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+titulo+':</span> <button class="btn primary xs" onclick="generarRemitoModuloAsignado(\''+ciclo.id+'\')">📄 Generar remito</button></div>';
