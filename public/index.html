@@ -7361,9 +7361,9 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         </div>
         <div class="field full" id="asignarPrestadorLista" style="max-height:280px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:4px">
           ${prestadoresOrdenados.map(p => `
-            <label data-nombre="${p.nombre.toLowerCase()}" style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px">
-              <input type="checkbox" class="asignarPrestadorCheck" value="${p.id}">
-              ${p.nombre}${p.rol?' <span style="color:var(--muted)">— '+p.rol+'</span>':''}
+            <label data-nombre="${nombreCompleto(p).toLowerCase()}" style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px;text-align:left">
+              <input type="checkbox" class="asignarPrestadorCheck" value="${p.id}" style="flex:0 0 auto">
+              <span style="flex:1 1 auto">${nombreCompleto(p)}${p.rol?' <span style="color:var(--muted)">— '+p.rol+'</span>':''}</span>
             </label>
           `).join('')}
         </div>
@@ -7399,11 +7399,21 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function filtrarAsignarPrestadorLista() {
     const q = (document.getElementById('asignarPrestadorSearch').value||'').trim().toLowerCase();
     document.querySelectorAll('#asignarPrestadorLista label').forEach(label => {
-      label.hidden = q && !label.dataset.nombre.includes(q);
+      // Antes usaba label.hidden, pero cada fila tiene su propio
+      // style="display:flex" en línea -- por especificidad de CSS eso
+      // le ganaba al atributo [hidden], así que nunca se ocultaba nada
+      // sin importar lo que se escribiera en el buscador (bug real,
+      // 2/12/2026, Agustina). Seteando display directo en el estilo en
+      // línea no hay ninguna regla que lo pueda pisar.
+      label.style.display = (q && !label.dataset.nombre.includes(q)) ? 'none' : 'flex';
     });
   }
   function toggleAsignarPrestadorTodos(checked) {
-    document.querySelectorAll('#asignarPrestadorLista label:not([hidden]) .asignarPrestadorCheck').forEach(c => { c.checked = checked; });
+    document.querySelectorAll('#asignarPrestadorLista label').forEach(label => {
+      if (label.style.display === 'none') return;
+      const c = label.querySelector('.asignarPrestadorCheck');
+      if (c) c.checked = checked;
+    });
   }
 
   function descargarPlantillaNomina() {
