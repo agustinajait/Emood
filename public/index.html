@@ -9373,14 +9373,23 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         tipoContrato: data.tipoContrato||'',
         docContratoUrl,
       };
+      let ok;
       if (existing) {
+        const previo = { ...existing };
         Object.assign(existing, fields);
-        await saveOne(DB.prestadores, prestadorToRow(existing));
+        ok = await saveOne(DB.prestadores, prestadorToRow(existing));
+        if (!ok) Object.assign(existing, previo);
       } else {
         const p = { id: prestadorId, ...fields, createdByOrgId: myProfile?.organization_id||null, createdAt:nowISO() };
         if (!state.prestadores) state.prestadores = [];
         state.prestadores.push(p);
-        await saveOneInsert(DB.prestadores, prestadorToRow(p));
+        ok = await saveOneInsert(DB.prestadores, prestadorToRow(p));
+        if (!ok) state.prestadores = state.prestadores.filter(x => x.id !== prestadorId);
+      }
+      if (!ok) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = existing ? 'Actualizar prestador' : 'Registrar prestador'; }
+        alert('No se pudo guardar el prestador en el servidor. Revisá la consola del navegador (F12) para ver el motivo exacto, y probá de nuevo -- no quedó guardado.');
+        return;
       }
       // Save new modules (only for new prestador or added ones)
       const existingModIds = (existing ? modulosByPrestador(prestadorId).map(m=>m.id) : []);
@@ -12298,13 +12307,22 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         facturaCondicionVenta: (data.facturaCondicionVenta||'Contado').trim(),
         facturaDescripcion: (data.facturaDescripcion||'').trim(), facturaNotas: (data.facturaNotas||'').trim(),
       };
+      let ok;
       if (existing) {
+        const previo = { ...existing };
         Object.assign(existing, fields, { estado: data.estado || existing.estado });
-        await saveOne(DB.servicios, servicioToRow(existing));
+        ok = await saveOne(DB.servicios, servicioToRow(existing));
+        if (!ok) Object.assign(existing, previo);
       } else {
         const s = { id: servicioId, ...fields, estado: 'activo', createdAt: nowISO() };
         state.servicios.push(s);
-        await saveOne(DB.servicios, servicioToRow(s));
+        ok = await saveOne(DB.servicios, servicioToRow(s));
+        if (!ok) state.servicios = state.servicios.filter(x => x.id !== servicioId);
+      }
+      if (!ok) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = existing ? 'Actualizar módulo' : 'Publicar módulo'; }
+        alert('No se pudo guardar el servicio en el servidor. Revisá la consola del navegador (F12) para ver el motivo exacto, y probá de nuevo -- no quedó guardado.');
+        return;
       }
       closeModal();
       renderServicios();
