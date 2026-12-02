@@ -5171,6 +5171,23 @@
     return horas * (s?.precioHora||0) * (s?.cantidadPorPeriodo||1);
   }
 
+  // Texto para mostrar un monto de módulo: si el servicio paga monto
+  // fijo (horas_variables=false) Y el ciclo todavía NO es definitivo
+  // (sigue en progreso, o se está mostrando una vista previa, o es lo
+  // publicado antes de cerrar nada), ese número es un TECHO que se
+  // puede seguir ajustando -- tiene que decir "hasta" para que no se
+  // pueda reclamar como un monto garantizado (pedido real, 2/12/2026,
+  // Agustina: "siempre diga hasta... si no, nos pueden reclamar un
+  // monto"). Una vez que el ciclo se cierra de verdad (aprobado, con
+  // remito generado) el número ya es definitivo y se muestra sin
+  // "hasta" -- ahí sí es lo que se va a pagar (aclarado por Agustina:
+  // "en el mensaje de whatsapp no" y "el remito tampoco... es en la
+  // previa"). Con horas variables el monto ya sale de lo certificado
+  // de verdad en cualquier momento, así que nunca hace falta aclararlo.
+  function textoMonto(monto, horasVariables, esFinal) {
+    return (horasVariables || esFinal ? '$' : 'hasta $') + Math.round(monto).toLocaleString('es-AR');
+  }
+
   function renderDashboard() {
     const orgNameEl = document.getElementById('dashboardOrgName');
     if (orgNameEl) orgNameEl.textContent = currentOrgName || 'Dashboard';
@@ -9640,7 +9657,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
             (ecoNombres.length ? '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">🌿 '+ecoNombres.join(', ')+'</div>' : '') +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
               (cicloActual ? '<span class="badge '+(cicloActual.estado==='aprobado'?'green':cicloActual.estado==='completado'?'blue':'gray')+'">'+CICLO_ESTADO_LABEL[cicloActual.estado]+'</span>' : '<span class="badge gray">Sin ciclo este mes</span>') +
-              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">$'+montoActual.toLocaleString('es-AR')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
+              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">'+textoMonto(montoActual, s?.horasVariables, cicloActual?.estado==='aprobado')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
             '</div>' +
             '<button class="btn secondary xs" onclick="event.stopPropagation();setCodigoExternoModulo(\''+m.id+'\')">🤝 '+(m.codigoExterno?'Dupla: '+m.codigoExterno:'Agregar número de dupla')+'</button>' +
           '</div>';
@@ -10732,7 +10749,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       return '<div style="border-top:1px solid var(--line);padding:10px 0">' +
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
           '<div><strong style="font-size:13px">'+(s?.titulo||'—')+'</strong><div style="font-size:12px;color:var(--muted);text-transform:capitalize">'+periodoLabel(c.periodo)+'</div></div>' +
-          '<div style="text-align:right"><strong style="font-size:14px">$'+montoCiclo(c).toLocaleString()+'</strong><div style="margin-top:2px">'+estadoBadge+'</div></div>' +
+          '<div style="text-align:right"><strong style="font-size:14px">'+textoMonto(montoCiclo(c), s?.horasVariables, c.estado==='aprobado')+'</strong><div style="margin-top:2px">'+estadoBadge+'</div></div>' +
         '</div>' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px">' +
           (c.facturaUrl ? '<span style="font-size:12px;color:#166534">✓ Factura subida</span>' : '') +
@@ -13268,7 +13285,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         '<div><div class="remito-field-label">Módulo</div><div class="remito-field-val">'+(s?.titulo||'')+'</div></div>' +
       '</div>' +
       '<table class="remito-table"><thead><tr><th>Ítem</th><th style="text-align:center">Estado</th></tr></thead><tbody>'+rows+'</tbody>' +
-      '<tr class="remito-total-row"><td>Total a pagar</td><td style="text-align:center">$'+Math.round(monto).toLocaleString()+'</td></tr></table>' +
+      '<tr class="remito-total-row"><td>Total a pagar</td><td style="text-align:center">'+textoMonto(monto, s?.horasVariables, !opts.preview)+'</td></tr></table>' +
       '<div class="remito-footer"><div><div class="remito-footer-label">Firma prestador</div><div class="remito-sign-line">'+(prest?.nombre||'')+'</div></div>' +
       '<div><div class="remito-footer-label">Firma organización</div><div class="remito-sign-line">Administración</div></div></div>' +
       '<div class="remito-watermark">Generado por E-Mood</div>';
