@@ -4544,7 +4544,7 @@
   // ── Servicio → Postulación → Módulo asignado → Remito ──────
   function servicioToRow(s) {
     return {
-      id: s.id, titulo: s.titulo||'', descripcion: s.descripcion||'',
+      id: s.id, organization_id: s.organizationId||null, titulo: s.titulo||'', descripcion: s.descripcion||'',
       frecuencia: s.frecuencia||'mensual',
       horas_modulo: Number(s.horasModulo||0), precio_hora: Number(s.precioHora||0),
       horas_variables: !!s.horasVariables,
@@ -12314,7 +12314,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         ok = await saveOne(DB.servicios, servicioToRow(existing));
         if (!ok) Object.assign(existing, previo);
       } else {
-        const s = { id: servicioId, ...fields, estado: 'activo', createdAt: nowISO() };
+        const s = { id: servicioId, ...fields, organizationId: myProfile?.organization_id||null, estado: 'activo', createdAt: nowISO() };
         state.servicios.push(s);
         ok = await saveOne(DB.servicios, servicioToRow(s));
         if (!ok) state.servicios = state.servicios.filter(x => x.id !== servicioId);
