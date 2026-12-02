@@ -8154,16 +8154,24 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   // pago en "Módulos asignados" / "Órdenes de pago". Se suma ese
   // progreso, igual que ya se hace en la página de Seguimiento
   // mensual.
-  function datosLiquidacionPrestador(prest, mes) {
+  function datosLiquidacionPrestador(prest, mes, ecoVal) {
     const protocolo = protocoloById(prest.protocoloId);
     const items = getItemsForProtocolo(prest.protocoloId);
     const seg = state.seguimientos.find(s => s.prestadorId === prest.id && s.mes === mes) || { checks:{}, horas:{} };
     const cumplidosLegacy = items.filter(it => seg.checks?.[it.id]).length;
     const pagoLegacy = calcularPago(prest, seg);
 
+    // Si hay un ecosistema filtrado, los ítems/remitos/montos de acá
+    // también tienen que limitarse a los módulos de ESE ecosistema --
+    // antes se mostraban los de TODOS los módulos del prestador sin
+    // importar el filtro activo (bug real, 2/12/2026: Agustina, "si
+    // filtro por modulos tengo que ver solo los remitos del modulo que
+    // filtro" -- ej. Rocío, con módulos en Umbral 0 y Censo Flash,
+    // mostraba los 3 remitos filtrando solo por Umbral 0).
     const ciclosNuevos = (state.modulosAsignados||[]).filter(m => m.prestadorId === prest.id)
       .map(m => ({ m, s: servicioById(m.servicioId), ciclo: ciclosByModuloAsignado(m.id).find(c => c.periodo === mes) }))
-      .filter(x => x.ciclo);
+      .filter(x => x.ciclo)
+      .filter(x => !ecoVal || ecoVal === 'all' || (x.s?.ecosistemaIds||[]).includes(ecoVal));
     let cumplidosNuevo = 0, totalItemsNuevo = 0, pagoNuevo = 0;
     ciclosNuevos.forEach(({ ciclo }) => {
       const itemsC = itemsByCiclo(ciclo.id);
@@ -8216,7 +8224,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       if (q && !nombreCompleto(p).toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => (a.apellido||a.nombre||'').localeCompare(b.apellido||b.nombre||'', 'es') || (a.nombre||'').localeCompare(b.nombre||'', 'es'));
-    const datosDelPrestador = prest => datosLiquidacionPrestador(prest, mes);
+    const datosDelPrestador = prest => datosLiquidacionPrestador(prest, mes, ecoVal);
     const totalMes = activos.reduce((sum, prest) => sum + datosDelPrestador(prest).pago, 0);
 
     if (!activos.length) {
