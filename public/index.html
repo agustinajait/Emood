@@ -5171,6 +5171,18 @@
     return horas * (s?.precioHora||0) * (s?.cantidadPorPeriodo||1);
   }
 
+  // Texto para mostrar un monto de módulo: si el servicio paga monto
+  // fijo (horas_variables=false), ese número es un TECHO -- se paga
+  // igual aunque no se certifique el 100% -- así que siempre tiene que
+  // decir "hasta" para que no se pueda reclamar como un monto
+  // garantizado si quedó certificado parcial (pedido real, 2/12/2026,
+  // Agustina: "siempre diga hasta... si no, nos pueden reclamar un
+  // monto y no va a ser el total"). Con horas variables el monto ya
+  // sale de lo certificado de verdad, así que no hace falta aclararlo.
+  function textoMonto(monto, horasVariables) {
+    return (horasVariables ? '$' : 'hasta $') + Math.round(monto).toLocaleString('es-AR');
+  }
+
   function renderDashboard() {
     const orgNameEl = document.getElementById('dashboardOrgName');
     if (orgNameEl) orgNameEl.textContent = currentOrgName || 'Dashboard';
@@ -8398,7 +8410,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     const total = filas.reduce((s, f) => s + f.monto, 0);
     const partes = filas.map(f => {
       const instructivo = f.servicio ? textoInstructivoFacturacion(f.servicio, f.ciclo.periodo) : null;
-      return '— ' + (f.servicio?.titulo || 'Módulo') + ' (' + periodoLabel(f.ciclo.periodo) + '): $' + Math.round(f.monto).toLocaleString('es-AR') +
+      return '— ' + (f.servicio?.titulo || 'Módulo') + ' (' + periodoLabel(f.ciclo.periodo) + '): ' + textoMonto(f.monto, f.servicio?.horasVariables) +
         (instructivo ? '\n' + instructivo : '\n(Sin datos de facturación cargados para este módulo -- pedíselos a la organización.)');
     });
     const mensaje = 'Hola ' + (prestador?.nombre || '') + '! — te paso tu orden de pago' + (filas.length > 1 ? 's' : '') + ':\n\n' +
@@ -8507,7 +8519,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
               <td style="text-transform:capitalize">${periodoLabel(f.ciclo.periodo)}</td>
               ${f.esPrimera ? `<td rowspan="${f.rowspan}" style="font-size:12.5px;vertical-align:top">${f.prestador.cbu ? f.prestador.cbu : (f.prestador.aliasCbu ? '' : '<span style="color:var(--danger)">⚠️ Sin CBU/alias cargado</span>')}${f.prestador.aliasCbu ? (f.prestador.cbu?' · ':'')+f.prestador.aliasCbu : ''}${f.prestador.cbuComprobanteUrl ? ' · <a href="'+f.prestador.cbuComprobanteUrl+'" target="_blank">📎 constancia</a>' : ''}</td>` : ''}
               <td style="font-size:12.5px">${f.ciclo.facturaUrl ? '<a href="javascript:void(0)" onclick="verDocumento(\''+f.ciclo.facturaUrl+'\',\'Factura\')">🧾 Ver</a>' : '<span style="color:var(--danger)">⚠️ Sin factura</span>'}</td>
-              <td><strong>$${f.monto.toLocaleString()}</strong></td>
+              <td><strong>${textoMonto(f.monto, f.servicio?.horasVariables)}</strong></td>
               <td><button class="btn secondary xs" data-action="marcar-pagado" data-id="${f.ciclo.id}">✓ Marcar pagado</button></td>
             </tr>`).join('')}
           </tbody>
@@ -9640,7 +9652,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
             (ecoNombres.length ? '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">🌿 '+ecoNombres.join(', ')+'</div>' : '') +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
               (cicloActual ? '<span class="badge '+(cicloActual.estado==='aprobado'?'green':cicloActual.estado==='completado'?'blue':'gray')+'">'+CICLO_ESTADO_LABEL[cicloActual.estado]+'</span>' : '<span class="badge gray">Sin ciclo este mes</span>') +
-              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">$'+montoActual.toLocaleString('es-AR')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
+              (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">'+textoMonto(montoActual, s?.horasVariables)+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
             '</div>' +
             '<button class="btn secondary xs" onclick="event.stopPropagation();setCodigoExternoModulo(\''+m.id+'\')">🤝 '+(m.codigoExterno?'Dupla: '+m.codigoExterno:'Agregar número de dupla')+'</button>' +
           '</div>';
@@ -10732,7 +10744,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       return '<div style="border-top:1px solid var(--line);padding:10px 0">' +
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
           '<div><strong style="font-size:13px">'+(s?.titulo||'—')+'</strong><div style="font-size:12px;color:var(--muted);text-transform:capitalize">'+periodoLabel(c.periodo)+'</div></div>' +
-          '<div style="text-align:right"><strong style="font-size:14px">$'+montoCiclo(c).toLocaleString()+'</strong><div style="margin-top:2px">'+estadoBadge+'</div></div>' +
+          '<div style="text-align:right"><strong style="font-size:14px">'+textoMonto(montoCiclo(c), s?.horasVariables)+'</strong><div style="margin-top:2px">'+estadoBadge+'</div></div>' +
         '</div>' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px">' +
           (c.facturaUrl ? '<span style="font-size:12px;color:#166534">✓ Factura subida</span>' : '') +
@@ -13268,7 +13280,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         '<div><div class="remito-field-label">Módulo</div><div class="remito-field-val">'+(s?.titulo||'')+'</div></div>' +
       '</div>' +
       '<table class="remito-table"><thead><tr><th>Ítem</th><th style="text-align:center">Estado</th></tr></thead><tbody>'+rows+'</tbody>' +
-      '<tr class="remito-total-row"><td>Total a pagar</td><td style="text-align:center">$'+Math.round(monto).toLocaleString()+'</td></tr></table>' +
+      '<tr class="remito-total-row"><td>Total a pagar</td><td style="text-align:center">'+textoMonto(monto, s?.horasVariables)+'</td></tr></table>' +
       '<div class="remito-footer"><div><div class="remito-footer-label">Firma prestador</div><div class="remito-sign-line">'+(prest?.nombre||'')+'</div></div>' +
       '<div><div class="remito-footer-label">Firma organización</div><div class="remito-sign-line">Administración</div></div></div>' +
       '<div class="remito-watermark">Generado por E-Mood</div>';
@@ -13404,7 +13416,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         '<div><div class="remito-field-label">Módulo</div><div class="remito-field-val">'+(s?.titulo||'')+'</div></div>' +
       '</div>' +
       '<table class="remito-table"><thead><tr><th>Ítem</th><th style="text-align:center">Estado</th></tr></thead><tbody>'+rows+'</tbody>' +
-      '<tr class="remito-total-row"><td>Total a pagar (combinado)</td><td style="text-align:center">$'+monto+'</td></tr></table>' +
+      '<tr class="remito-total-row"><td>Total a pagar (combinado)</td><td style="text-align:center">'+textoMonto(monto, s?.horasVariables)+'</td></tr></table>' +
       '<div class="remito-footer"><div><div class="remito-footer-label">Firma dupla</div><div class="remito-sign-line">'+(prest?.nombre||'')+' / '+(partnerPrest?.nombre||'')+'</div></div>' +
       '<div><div class="remito-footer-label">Firma organización</div><div class="remito-sign-line">Administración</div></div></div>' +
       '<div class="remito-watermark">Generado por E-Mood</div>';
