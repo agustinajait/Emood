@@ -10999,8 +10999,41 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     if (container) container.innerHTML = buildPrestModulos(prest, mods, periodo);
   }
 
+  // Mismo problema que buildPrestModulos de abajo, del lado del propio
+  // prestador: "Evidencias del mes" solo miraba modulosByPrestador (el
+  // sistema viejo) -- un prestador 100% del sistema nuevo (ej. Marta
+  // Jait) siempre veía "No tenés tareas asignadas todavía" en su
+  // propio panel, sin importar el período elegido, aunque tenga todo
+  // certificado. Se arma acá como tarjetas separadas, igual que la
+  // vista equivalente del admin (renderPrestadorDetailMes).
+  function buildPrestModulosNuevoSistema(prest, periodo) {
+    const modsAsignados = (state.modulosAsignados||[]).filter(m => m.prestadorId === prest.id);
+    if (!modsAsignados.length) return '';
+    return modsAsignados.map(m => {
+      const s = servicioById(m.servicioId);
+      const ciclo = (state.moduloCiclos||[]).find(c => c.moduloAsignadoId === m.id && c.periodo === periodo);
+      const items = ciclo ? itemsByCiclo(ciclo.id) : [];
+      const aprobados = items.filter(it => it.estado === 'aprobado').length;
+      const badgeColor = !ciclo ? 'gray' : ciclo.estado==='aprobado' ? 'green' : ciclo.estado==='completado' ? 'blue' : 'gray';
+      const badgeLabel = !ciclo ? 'Sin ciclo este mes' : (CICLO_ESTADO_LABEL[ciclo.estado] || ciclo.estado);
+      return '<div class="owner-card" style="margin-bottom:12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">' +
+          '<div style="font-size:15px;font-weight:700">'+(s?.titulo||'—')+'</div>' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<span class="badge '+badgeColor+'">'+badgeLabel+'</span>' +
+            (ciclo ? '<span style="font-size:13px;font-weight:700">'+aprobados+'/'+items.length+'</span>' : '') +
+          '</div>' +
+        '</div>' +
+        (items.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          items.map(it => '<span class="challenge-meta-tag" style="background:'+(it.estado==='aprobado'?'#f0fdf4':'#f9fafb')+';color:'+(it.estado==='aprobado'?'#166534':'#6b7280')+'">'+(it.estado==='aprobado'?'✓ ':'○ ')+it.item+'</span>').join('') +
+        '</div>' : '<div style="color:var(--muted);font-size:13px">Sin ítems cargados para este período.</div>') +
+      '</div>';
+    }).join('');
+  }
+
   function buildPrestModulos(prest, mods, periodo) {
-    if (!mods.length) return '<div class="owner-card"><div style="text-align:center;padding:30px;color:var(--muted)">No tenés tareas asignadas todavía.</div></div>';
+    const nuevoSistema = buildPrestModulosNuevoSistema(prest, periodo);
+    if (!mods.length) return nuevoSistema || '<div class="owner-card"><div style="text-align:center;padding:30px;color:var(--muted)">No tenés tareas asignadas todavía.</div></div>';
 
     return mods.map(mod => {
       const ev = (state.modEvidencias||[]).find(e => e.moduloId===mod.id && e.periodo===periodo);
