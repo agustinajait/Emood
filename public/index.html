@@ -7826,9 +7826,41 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     if (!el) return;
     const mes = document.getElementById('prestadorDetailMes')?.value || new Date().toISOString().slice(0,7);
     const mods = modulosByPrestador(prestadorId);
+    // Módulos del sistema nuevo (por postulación) -- esta sección de
+    // "Evolución mensual" nunca los mostraba, solo los del sistema
+    // viejo (state.modulos), así que un prestador 100% del sistema
+    // nuevo (ej. Marta Jait) siempre veía "No hay módulos para
+    // mostrar" acá aunque tuviera todo certificado -- bug real,
+    // 2/12/2026 (Agustina: "necesito ver... todos sus ítems que hayan
+    // sido certificados y no hay nada en su perfil").
+    const modsAsignados = (state.modulosAsignados||[]).filter(m => m.prestadorId === prestadorId);
+
+    if (!mods.length && !modsAsignados.length) {
+      el.innerHTML = '<div class="empty">No hay módulos para mostrar.</div>';
+      return;
+    }
 
     if (!mods.length) {
-      el.innerHTML = '<div class="empty">No hay módulos para mostrar.</div>';
+      el.innerHTML = modsAsignados.map(m => {
+        const s = servicioById(m.servicioId);
+        const ciclo = (state.moduloCiclos||[]).find(c => c.moduloAsignadoId === m.id && c.periodo === mes);
+        const items = ciclo ? itemsByCiclo(ciclo.id) : [];
+        const aprobados = items.filter(it => it.estado === 'aprobado').length;
+        const badgeColor = !ciclo ? 'gray' : ciclo.estado==='aprobado' ? 'green' : ciclo.estado==='completado' ? 'blue' : 'gray';
+        const badgeLabel = !ciclo ? 'Sin ciclo este mes' : (CICLO_ESTADO_LABEL[ciclo.estado] || ciclo.estado);
+        return '<div style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;background:#fafaf8">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">' +
+            '<div style="font-size:15px;font-weight:700">'+(s?.titulo||'—')+'</div>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<span class="badge '+badgeColor+'">'+badgeLabel+'</span>' +
+              (ciclo ? '<span style="font-size:13px;font-weight:700">'+aprobados+'/'+items.length+'</span>' : '') +
+            '</div>' +
+          '</div>' +
+          (items.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            items.map(it => '<span class="challenge-meta-tag" style="background:'+(it.estado==='aprobado'?'#f0fdf4':'#f9fafb')+';color:'+(it.estado==='aprobado'?'#166534':'#6b7280')+'">'+(it.estado==='aprobado'?'✓ ':'○ ')+it.item+'</span>').join('') +
+          '</div>' : '<div class="empty" style="margin:0">Sin ítems cargados para este período.</div>') +
+        '</div>';
+      }).join('');
       return;
     }
 
