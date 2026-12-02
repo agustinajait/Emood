@@ -8361,8 +8361,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
       return '— ' + (f.servicio?.titulo || 'Módulo') + ' (' + periodoLabel(f.ciclo.periodo) + '): $' + Math.round(f.monto).toLocaleString('es-AR') +
         (instructivo ? '\n' + instructivo : '\n(Sin datos de facturación cargados para este módulo -- pedíselos a la organización.)');
     });
-    const org = currentOrgFull?.name ? ' de ' + currentOrgFull.name : '';
-    const mensaje = 'Hola ' + (prestador?.nombre || '') + '!' + org + ' — te paso tu orden de pago' + (filas.length > 1 ? 's' : '') + ':\n\n' +
+    const mensaje = 'Hola ' + (prestador?.nombre || '') + '! — te paso tu orden de pago' + (filas.length > 1 ? 's' : '') + ':\n\n' +
       partes.join('\n\n') +
       (filas.length > 1 ? '\n\nTotal: $' + Math.round(total).toLocaleString('es-AR') : '') +
       '\n\nPor favor hacé la factura con esos datos en ARCA y subila en tu panel de E-Mood (Mis pagos → Subir factura). ¡Gracias!';
