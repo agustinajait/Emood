@@ -7570,12 +7570,12 @@ ${renderBeforeAfterOwner(c, state.checkins)}
   function exportarPrestadoresCSV() {
     const list = prestadoresFiltrados();
     if (!list.length) { alert('No hay prestadores para exportar con el filtro actual.'); return; }
-    const rows = [['Nombre','Apellido','Rol','Estado','Ecosistema(s)','Organización(es)','Teléfono','CUIL','Seguro','DNI','Documentación faltante']];
+    const rows = [['Nombre','Apellido','Email','Teléfono','Rol','Estado','Ecosistema(s)','Organización(es)','Contacto','CUIL','Seguro','DNI','Documentación faltante']];
     list.forEach(p => {
       const ecoNombres = ecosistemaIdsEfectivos(p).map(id => (state.ecosistemas||[]).find(e=>e.id===id)?.nombre).filter(Boolean);
       const orgNombres = organizacionesEfectivas(p).map(orgNombre).filter(Boolean);
       rows.push([
-        p.nombre||'', p.apellido||'', p.rol||'', p.activo!==false?'Activo':'Inactivo',
+        p.nombre||'', p.apellido||'', p.email||'', p.telefono||'', p.rol||'', p.activo!==false?'Activo':'Inactivo',
         ecoNombres.join(' / '), orgNombres.join(' / '), p.contacto||'',
         p.numeroCuil||'', p.tieneSeguro?'Sí':'No', p.tieneDni?'Sí':'No',
         documentacionFaltanteTexto(p).join(' / ') || 'Completa',
