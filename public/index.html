@@ -9651,6 +9651,15 @@ ${renderBeforeAfterOwner(c, state.checkins)}
           const ecoNombres = (state.ecosistemas||[]).filter(e => (s?.ecosistemaIds||[]).includes(e.id)).map(e=>e.nombre);
           const cicloActual = (state.moduloCiclos||[]).find(c => c.moduloAsignadoId===m.id && c.periodo===periodoActual());
           const montoActual = cicloActual ? montoCiclo(cicloActual) : 0;
+          // Ciclos en progreso de meses ANTERIORES al actual que nunca se
+          // cerraron -- su monto ya entra en "Acumulado en curso" de arriba,
+          // pero antes no aparecía en ningún lado que el admin pudiera ver
+          // para ir a cerrarlos (bug real, 16/12/2026: Agustina, "porque
+          // abril lallana tiene acumulado 955 si la suma de los que tiene
+          // es cada modulo no equivale a eso" -- tenía noviembre sin cerrar
+          // en los dos módulos, invisible en esta tarjeta).
+          const viejosSinCerrar = ciclosByModuloAsignado(m.id).filter(c => c.estado === 'en_progreso' && c.periodo !== periodoActual());
+          const montoViejos = viejosSinCerrar.reduce((s2,c) => s2 + montoCiclo(c), 0);
           return '<div style="border:1px solid var(--line);border-radius:12px;padding:14px;background:#fafaf8">' +
             '<div style="font-size:14px;font-weight:700;margin-bottom:4px">'+(s?.titulo||'—')+'</div>' +
             (org ? '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">🏢 '+org+'</div>' : '') +
@@ -9659,6 +9668,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
               (cicloActual ? '<span class="badge '+(cicloActual.estado==='aprobado'?'green':cicloActual.estado==='completado'?'blue':'gray')+'">'+CICLO_ESTADO_LABEL[cicloActual.estado]+'</span>' : '<span class="badge gray">Sin ciclo este mes</span>') +
               (montoActual ? '<span style="font-size:12px;font-weight:700;color:'+(cicloActual?.estado==='aprobado'?'#166534':'var(--muted)')+'" title="'+(cicloActual?.estado==='aprobado'?'Ya aprobado, pendiente de pago':'Acumulado estimado -- el ciclo sigue abierto, todavía puede cambiar')+'">'+textoMonto(montoActual, s?.horasVariables, cicloActual?.estado==='aprobado')+(cicloActual?.estado==='aprobado'?' a cobrar':' acumulado (sin cerrar)')+'</span>' : '') +
             '</div>' +
+            (viejosSinCerrar.length ? '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:11px;color:#991b1b">⚠️ '+viejosSinCerrar.length+' mes'+(viejosSinCerrar.length===1?'':'es')+' anterior'+(viejosSinCerrar.length===1?'':'es')+' sin cerrar ('+viejosSinCerrar.map(c=>periodoLabel(c.periodo)).join(', ')+') — '+textoMonto(montoViejos, s?.horasVariables, false)+' incluido arriba en "Acumulado en curso". '+viejosSinCerrar.map(c=>'<button class="btn secondary xs" style="margin-top:4px" onclick="event.stopPropagation();previsualizarRemitoAsignado(\''+c.id+'\')">👁️ Ver '+periodoLabel(c.periodo)+'</button>').join(' ')+'</div>' : '') +
             '<button class="btn secondary xs" onclick="event.stopPropagation();setCodigoExternoModulo(\''+m.id+'\')">🤝 '+(m.codigoExterno?'Dupla: '+m.codigoExterno:'Agregar número de dupla')+'</button>' +
           '</div>';
         }).join('') +
