@@ -7722,7 +7722,7 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     document.getElementById('prestadorDetailView').style.display = 'block';
     // Show loading
     document.getElementById('prestadorDetailContent').innerHTML =
-      '<div style="padding:40px;text-align:center;color:var(--muted)"><div style="font-size:28px;margin-bottom:10px">⏳</div><div>Cargando evidencias…</div></div>';
+      '<div style="padding:40px;text-align:center;color:var(--muted)"><div style="font-size:28px;margin-bottom:10px">⏳</div><div>Cargando datos del prestador…</div></div>';
     // Always reload fresh from Supabase so admin sees latest evidence from prestador
     const fresh = await loadStateFromSupabase();
     if (fresh) state = normalizeState(fresh);
