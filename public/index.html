@@ -13453,8 +13453,15 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     const prest = prestadorById(prestadorId);
     if (!perfilPrestadorCompleto(prest)) {
       // Sin alert() nativo: "Mis datos" ya muestra arriba, con la
-      // estética de la plataforma, qué le falta completar.
-      openMisDatosModal(prestadorId);
+      // estética de la plataforma, qué le falta completar. Le paso el
+      // servicioId para que, si completa el perfil y lo guarda bien,
+      // la postulación se reintente sola -- antes quedaba cortada acá
+      // en silencio (el prestador pensaba que ya se había postulado,
+      // nunca volvía a tocar "Postularme", y la postulación nunca
+      // llegaba a guardarse -- bug real, 17/12/2026: Agustina, "revisa
+      // que no vuelva a pasar que un proveedor se postule y no se
+      // guarde", caso real: Anna Fragala).
+      openMisDatosModal(prestadorId, servicioId);
       return;
     }
     const s = servicioById(servicioId);
@@ -13705,12 +13712,14 @@ ${renderBeforeAfterOwner(c, state.checkins)}
     };
   }
 
-  function openMisDatosModal(prestadorId) {
+  function openMisDatosModal(prestadorId, pendingServicioId) {
     const p = (state.prestadores||[]).find(x => x.id === prestadorId);
     if (!p) return;
     const faltan = camposPerfilFaltantes(p);
+    const servicioPendiente = pendingServicioId ? servicioById(pendingServicioId) : null;
     openModal('Mi perfil', 'Completá tu perfil — lo necesitás para poder cobrar y para postularte a nuevos módulos.', `
       <form id="misDatosForm" class="form-grid">
+        ${servicioPendiente ? '<div class="field full" style="background:#eff6ff;border-radius:10px;padding:10px 12px;font-size:12px;color:#1d4ed8">ℹ️ Para postularte a <strong>'+servicioPendiente.titulo+'</strong> primero necesitás completar esto. Guardá y te vamos a postular automáticamente.</div>' : ''}
         ${faltan.length ? '<div class="field full" style="background:#fffbeb;border-radius:10px;padding:10px 12px;font-size:12px;color:#92400e">⚠️ Te falta completar: '+faltan.join(', ')+'.</div>' : '<div class="field full" style="background:#f0fdf4;border-radius:10px;padding:10px 12px;font-size:12px;color:#166534">✓ Tu perfil está completo — ya podés postularte a cualquier módulo.</div>'}
         <div class="field full" style="display:flex;flex-direction:row;align-items:center;gap:14px">
           ${p.fotoUrl ? '<img src="'+p.fotoUrl+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex-shrink:0">' : '<div style="width:56px;height:56px;border-radius:50%;background:var(--owner-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">'+initials(p.nombre||'?')+'</div>'}
@@ -13815,7 +13824,11 @@ ${renderBeforeAfterOwner(c, state.checkins)}
         const ok = await saveOne(DB.prestadores, prestadorToRow(p));
         if (!ok) throw new Error('No se pudo guardar en el servidor. Probá de nuevo -- tus datos NO quedaron guardados, aunque los sigas viendo en pantalla.');
         closeModal();
-        renderPrestadorPublicView(p.id);
+        if (pendingServicioId && perfilPrestadorCompleto(p)) {
+          openPostularModal(pendingServicioId, p.id);
+        } else {
+          renderPrestadorPublicView(p.id);
+        }
       } catch(err) {
         errEl.textContent = err.message || 'No se pudo guardar.';
         errEl.style.display = 'block';
